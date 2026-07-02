@@ -2,8 +2,8 @@ plugins {
     id("com.android.application")
 }
 
-val linkdropVersionCode = 1
-val linkdropVersionName = "0.1.0"
+val linkdropVersionCode = 3
+val linkdropVersionName = "0.1.2"
 
 android {
     namespace = "io.ahara.linkdrop"

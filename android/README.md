@@ -21,7 +21,9 @@ The Android app signs in directly against the shared Ahara Cognito pool through
 the Linkdrop public app client. It supports the platform software-token MFA
 contract: existing users can answer `SOFTWARE_TOKEN_MFA`, and users who need
 enrollment can complete `MFA_SETUP` from the one-time setup key before capture.
-The stored refresh token is used to refresh access tokens before API calls.
+The stored refresh token is used to refresh Cognito session tokens before API
+calls. API requests send the Cognito access token as the bearer token for the
+Ahara ALB JWT-validation layer.
 
 URL capture calls `POST /items`; text capture calls `POST /items/text`; image
 capture calls `POST /items/images/uploads`, uploads bytes to the returned URL,
@@ -39,8 +41,8 @@ APK outputs use product-specific names:
 
 | Variant | Path                                                                           |
 | ------- | ------------------------------------------------------------------------------ |
-| Debug   | `android/app/build/outputs/apk/debug/linkdrop-debug-v0.1.0-1.apk`              |
-| Release | `android/app/build/outputs/apk/release/linkdrop-release-unsigned-v0.1.0-1.apk` |
+| Debug   | `android/app/build/outputs/apk/debug/linkdrop-debug-v0.1.2-3.apk`              |
+| Release | `android/app/build/outputs/apk/release/linkdrop-release-unsigned-v0.1.2-3.apk` |
 
 Run `make android-release-build` for the unsigned release variant. Release
 signing is handled by the guarded signing script.
@@ -65,6 +67,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/android-install.ps1 
 ```
 
 The signing script writes
-`android/app/build/outputs/apk/release/linkdrop-release-signed-v0.1.0-1.apk`.
+`android/app/build/outputs/apk/release/linkdrop-release-signed-v0.1.2-3.apk`.
 It never stores the keystore password in the repo. Back up the keystore and
 password; Android requires the same signing key for future upgrades.

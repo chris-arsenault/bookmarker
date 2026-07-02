@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -15,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import io.ahara.linkdrop.BuildConfig
 import io.ahara.linkdrop.MainActivity
 import io.ahara.linkdrop.R
 import io.ahara.linkdrop.api.AuthRequiredException
@@ -22,7 +24,9 @@ import io.ahara.linkdrop.api.CaptureImageUploadAttempt
 import io.ahara.linkdrop.api.CaptureAttempt
 import io.ahara.linkdrop.api.CaptureTextAttempt
 import io.ahara.linkdrop.api.LinkdropApiClient
+import io.ahara.linkdrop.api.LinkdropApiException
 import io.ahara.linkdrop.auth.CognitoAuthClient
+import java.io.IOException
 import java.util.UUID
 
 class ShareActivity : Activity() {
@@ -33,6 +37,7 @@ class ShareActivity : Activity() {
     private lateinit var tagChipRow: TagChipRow
     private lateinit var freeTextInput: EditText
     private lateinit var shareShortcutId: String
+    private var signInStarted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +79,7 @@ class ShareActivity : Activity() {
         return ScrollView(this).apply {
             isFillViewport = true
             addView(centeredContent().apply {
+                addView(versionText())
                 addView(previewText(sharedUrl))
                 addView(tagChipRow)
                 addView(freeTextInput)
@@ -96,13 +102,14 @@ class ShareActivity : Activity() {
                     runOnUiThread { finish() }
                 }
                 .onFailure {
+                    Log.e(LOG_TAG, "Share capture failed", it)
                     runOnUiThread {
                         if (it is AuthRequiredException) {
-                            Toast.makeText(this, R.string.share_sign_in_required, Toast.LENGTH_SHORT).show()
-                            startActivity(Intent(this, MainActivity::class.java))
-                            finish()
+                            redirectToSignIn()
                         } else {
-                            Toast.makeText(this, R.string.share_failed, Toast.LENGTH_SHORT).show()
+                            Toast
+                                .makeText(this, saveFailureMessage(it), Toast.LENGTH_LONG)
+                                .show()
                             dropButton.isEnabled = true
                         }
                     }
@@ -165,22 +172,52 @@ class ShareActivity : Activity() {
                 .onSuccess { tags ->
                     runOnUiThread {
                         tagState.setCorpus(tags)
-                        tagChipRow.render(
-                            tags = tagState.availableTags,
-                            selected = tagState.selectedNormalizedNames,
-                            onToggle = { tag ->
-                                tagState.toggle(tag)
-                                tagChipRow.render(
-                                    tags = tagState.availableTags,
-                                    selected = tagState.selectedNormalizedNames,
-                                    onToggle = tagState::toggle,
-                                )
-                            },
-                        )
+                        renderTags()
+                    }
+                }
+                .onFailure {
+                    Log.e(LOG_TAG, "Tag corpus load failed", it)
+                    if (it is AuthRequiredException) {
+                        runOnUiThread {
+                            redirectToSignIn()
+                        }
+                    } else {
+                        runOnUiThread {
+                            Toast
+                                .makeText(this, tagFailureMessage(it), Toast.LENGTH_LONG)
+                                .show()
+                        }
                     }
                 }
         }.start()
     }
+
+    private fun renderTags() {
+        tagChipRow.render(
+            tags = tagState.availableTags,
+            selected = tagState.selectedNormalizedNames,
+            onToggle = { tag ->
+                tagState.toggle(tag)
+                renderTags()
+            },
+        )
+    }
+
+    private fun redirectToSignIn() {
+        if (signInStarted) {
+            return
+        }
+        signInStarted = true
+        Toast.makeText(this, R.string.share_sign_in_required, Toast.LENGTH_SHORT).show()
+        startActivity(Intent(this, MainActivity::class.java))
+        finish()
+    }
+
+    private fun saveFailureMessage(error: Throwable): String =
+        getString(R.string.share_failed_detail, visibleErrorMessage(error))
+
+    private fun tagFailureMessage(error: Throwable): String =
+        getString(R.string.share_tags_failed_detail, visibleErrorMessage(error))
 
     private fun toast(message: Int) {
         runOnUiThread {
@@ -233,12 +270,29 @@ class ShareActivity : Activity() {
             layoutParams = fullWidthLayoutParams()
         }
 
-    private fun fullWidthLayoutParams(topMargin: Int = 0): LinearLayout.LayoutParams =
+    private fun versionText(): TextView =
+        TextView(this).apply {
+            text = getString(
+                R.string.build_version_label,
+                BuildConfig.VERSION_NAME,
+                BuildConfig.VERSION_CODE,
+            )
+            textSize = 12f
+            alpha = 0.65f
+            gravity = Gravity.CENTER
+            layoutParams = fullWidthLayoutParams(bottomMargin = 8)
+        }
+
+    private fun fullWidthLayoutParams(
+        topMargin: Int = 0,
+        bottomMargin: Int = 0,
+    ): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply {
             this.topMargin = topMargin
+            this.bottomMargin = bottomMargin
         }
 }
 
@@ -266,3 +320,18 @@ private fun android.database.Cursor.longValue(columnName: String): Long? {
     val index = getColumnIndex(columnName)
     return index.takeIf { it >= 0 }?.let(::getLong)
 }
+
+private fun visibleErrorMessage(error: Throwable): String {
+    val message = when (error) {
+        is LinkdropApiException -> error.message
+        is IOException -> "Network error: ${error.message.orEmpty()}"
+        else -> error.message
+    }
+    return message
+        ?.takeIf(String::isNotBlank)
+        ?.take(MAX_ERROR_MESSAGE_LENGTH)
+        ?: error.javaClass.simpleName
+}
+
+private const val LOG_TAG = "LinkdropShare"
+private const val MAX_ERROR_MESSAGE_LENGTH = 180

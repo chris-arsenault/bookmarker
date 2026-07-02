@@ -25,13 +25,9 @@ class TagChipRow(context: Context) : LinearLayout(context) {
                     isSelected = selected.contains(tag.normalizedName)
                     setOnClickListener {
                         onToggle(tag)
-                        render(tags, selected.toggle(tag.normalizedName), onToggle)
                     }
                 },
             )
         }
     }
 }
-
-private fun Set<String>.toggle(value: String): Set<String> =
-    if (contains(value)) this - value else this + value

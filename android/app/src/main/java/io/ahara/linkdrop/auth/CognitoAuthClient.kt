@@ -23,16 +23,30 @@ class CognitoAuthClient(
 ) : AuthRepository {
     private var pendingChallenge: PendingChallenge? = null
 
-    override fun freshBearerToken(): String? {
+    override fun freshBearerToken(forceRefresh: Boolean): String? {
         val tokens = tokenStore.read() ?: return null
-        if (tokens.isFresh()) {
+        if (!forceRefresh && tokens.isFresh()) {
             return tokens.accessToken
         }
-        val refreshToken = tokens.refreshToken?.takeIf(String::isNotBlank) ?: return null
-        return runCatching { refreshAccessToken(refreshToken) }.getOrNull()
+        val refreshToken = tokens.refreshToken?.takeIf(String::isNotBlank)
+        if (refreshToken == null) {
+            clearSession()
+            return null
+        }
+        return try {
+            refreshBearerToken(refreshToken)
+        } catch (error: CognitoAuthException) {
+            if (!error.rejectsStoredSession()) {
+                throw error
+            }
+            clearSession()
+            null
+        }
     }
 
     override fun hasFreshToken(): Boolean = tokenStore.read()?.isFresh() == true
+
+    fun hasStoredSession(): Boolean = tokenStore.read() != null
 
     fun signIn(username: String, password: String): AuthFlowResult {
         val body = JSONObject()
@@ -75,11 +89,15 @@ class CognitoAuthClient(
     }
 
     fun signOut() {
+        clearSession()
+    }
+
+    override fun clearSession() {
         pendingChallenge = null
         tokenStore.clear()
     }
 
-    private fun refreshAccessToken(refreshToken: String): String {
+    private fun refreshBearerToken(refreshToken: String): String {
         val response = post(
             "InitiateAuth",
             JSONObject()
@@ -143,6 +161,7 @@ class CognitoAuthClient(
             ?: fallbackRefreshToken
         tokenStore.save(
             AuthTokens(
+                idToken = auth.optString("IdToken").takeIf(String::isNotBlank),
                 accessToken = auth.getString("AccessToken"),
                 refreshToken = refreshToken,
                 expiresAtEpochSeconds = nowEpochSeconds() + auth.optLong("ExpiresIn", 3600),
@@ -179,7 +198,8 @@ class CognitoAuthClient(
         val stream = if (status in 200..299) connection.inputStream else connection.errorStream
         val responseBody = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
         if (status !in 200..299) {
-            throw CognitoAuthException(cognitoErrorMessage(responseBody, status))
+            val error = cognitoError(responseBody, status)
+            throw CognitoAuthException(error.message, status, error.type)
         }
         return JSONObject(responseBody)
     }
@@ -208,7 +228,13 @@ data class CognitoAuthConfig(
 
 data class CognitoAuthException(
     override val message: String,
-) : RuntimeException(message)
+    val statusCode: Int? = null,
+    val errorType: String? = null,
+) : RuntimeException(message) {
+    fun rejectsStoredSession(): Boolean =
+        statusCode == HttpURLConnection.HTTP_UNAUTHORIZED ||
+            errorType == "NotAuthorizedException"
+}
 
 private data class PendingChallenge(
     val username: String,
@@ -227,11 +253,20 @@ private fun requiredString(payload: JSONObject, key: String): String =
     payload.optString(key).takeIf(String::isNotBlank)
         ?: throw CognitoAuthException("missing Cognito response field: $key")
 
-private fun cognitoErrorMessage(responseBody: String, status: Int): String {
+private data class CognitoError(
+    val message: String,
+    val type: String?,
+)
+
+private fun cognitoError(responseBody: String, status: Int): CognitoError {
     val parsed = runCatching { JSONObject(responseBody) }.getOrNull()
-    return parsed?.optString("message")?.takeIf(String::isNotBlank)
-        ?: parsed?.optString("__type")?.substringAfterLast('#')?.takeIf(String::isNotBlank)
+    val type = parsed?.optString("__type")
+        ?.substringAfterLast('#')
+        ?.takeIf(String::isNotBlank)
+    val message = parsed?.optString("message")?.takeIf(String::isNotBlank)
+        ?: type
         ?: "Cognito request failed with status $status"
+    return CognitoError(message, type)
 }
 
 private fun idpEndpointFromIssuer(issuer: String): String {

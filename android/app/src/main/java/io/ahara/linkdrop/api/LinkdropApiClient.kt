@@ -81,7 +81,33 @@ class LinkdropApiClient(
         path: String,
         body: String? = null,
     ): ApiResponse {
-        val token = authRepository.freshBearerToken() ?: throw AuthRequiredException()
+        val response = authenticatedRequest(method, path, body, forceRefresh = false)
+        if (!response.isAuthFailure()) {
+            return requireSuccessful(response)
+        }
+        return retryAfterAuthFailure(method, path, body)
+    }
+
+    private fun retryAfterAuthFailure(
+        method: String,
+        path: String,
+        body: String?,
+    ): ApiResponse {
+        return try {
+            requireSuccessful(authenticatedRequest(method, path, body, forceRefresh = true))
+        } catch (error: AuthRequiredException) {
+            authRepository.clearSession()
+            throw error
+        }
+    }
+
+    private fun authenticatedRequest(
+        method: String,
+        path: String,
+        body: String?,
+        forceRefresh: Boolean,
+    ): ApiResponse {
+        val token = authRepository.freshBearerToken(forceRefresh) ?: throw AuthRequiredException()
         val connection = (URL("$apiBaseUrl$path").openConnection() as HttpURLConnection).apply {
             requestMethod = method
             setRequestProperty("Authorization", "Bearer $token")
@@ -98,10 +124,18 @@ class LinkdropApiClient(
         val status = connection.responseCode
         val stream = if (status in 200..299) connection.inputStream else connection.errorStream
         val responseBody = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-        if (status !in 200..299) {
-            throw LinkdropApiException(status, responseBody)
-        }
         return ApiResponse(statusCode = status, body = responseBody)
+    }
+
+    private fun requireSuccessful(response: ApiResponse): ApiResponse {
+        if (response.isAuthFailure()) {
+            authRepository.clearSession()
+            throw AuthRequiredException()
+        }
+        if (response.statusCode !in 200..299) {
+            throw LinkdropApiException(response.statusCode, response.body)
+        }
+        return response
     }
 }
 
@@ -119,9 +153,34 @@ private fun HttpURLConnection.errorStreamText(): String =
 data class LinkdropApiException(
     val statusCode: Int,
     val errorBody: String,
-) : RuntimeException("Linkdrop API request failed with status $statusCode")
+) : RuntimeException(apiErrorMessage(statusCode, errorBody))
 
 private data class ApiResponse(
     val statusCode: Int,
     val body: String,
-)
+) {
+    fun isAuthFailure(): Boolean =
+        statusCode == HttpURLConnection.HTTP_UNAUTHORIZED ||
+            statusCode == HttpURLConnection.HTTP_FORBIDDEN
+}
+
+private fun apiErrorMessage(statusCode: Int, errorBody: String): String {
+    val bodyMessage = jsonErrorMessage(errorBody) ?: compactBody(errorBody)
+    return if (bodyMessage.isBlank()) {
+        "HTTP $statusCode"
+    } else {
+        "HTTP $statusCode: $bodyMessage"
+    }
+}
+
+private fun jsonErrorMessage(errorBody: String): String? {
+    val payload = runCatching { JSONObject(errorBody) }.getOrNull() ?: return null
+    return payload.optString("message").takeIf(String::isNotBlank)
+        ?: payload.optString("code").takeIf(String::isNotBlank)
+}
+
+private fun compactBody(errorBody: String): String =
+    errorBody
+        .replace(Regex("\\s+"), " ")
+        .trim()
+        .take(160)
