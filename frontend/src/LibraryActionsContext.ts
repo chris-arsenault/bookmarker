@@ -19,6 +19,7 @@ export type LibraryActions = {
   createLink: (request: CaptureLinkRequest) => Promise<CaptureItemOutcome>;
   createText: (request: CaptureTextRequest) => Promise<CaptureItemOutcome>;
   deleteItem: (itemId: string) => Promise<void>;
+  loadMoreItems: () => Promise<void>;
   mergeTags: (sourceTagId: string, request: MergeTagsRequest) => Promise<TagCorpusEntry[]>;
   openSource: (url: string) => void;
   renameTag: (tagId: string, request: RenameTagRequest) => Promise<TagCorpusEntry[]>;

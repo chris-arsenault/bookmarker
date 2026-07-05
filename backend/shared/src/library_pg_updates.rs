@@ -4,7 +4,7 @@ use super::{
     database_error,
     library_pg_filters::PgListFilters,
     library_pg_rows::ItemRow,
-    library_pg_sql::{ITEM_SELECT, LIST_ITEM_DELETIONS, LIST_ITEM_UPDATES},
+    library_pg_sql::{ITEM_METADATA_SELECT, LIST_ITEM_DELETIONS, LIST_ITEM_UPDATES},
     PgLibraryService,
 };
 use crate::error::AppResult;
@@ -57,7 +57,7 @@ impl PgLibraryService {
         since: time::OffsetDateTime,
         limit: i64,
     ) -> AppResult<Vec<ItemRow>> {
-        sqlx::query_as(&format!("{ITEM_SELECT}{LIST_ITEM_UPDATES}"))
+        sqlx::query_as(&format!("{ITEM_METADATA_SELECT}{LIST_ITEM_UPDATES}"))
             .bind(user_id)
             .bind(filters.platform.as_deref())
             .bind(filters.tag.as_deref())

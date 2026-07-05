@@ -161,6 +161,8 @@ pub struct ListItemsQuery {
     pub watch_status: Option<WatchStatus>,
     pub inbox_status: Option<InboxStatus>,
     pub q: Option<String>,
+    pub limit: Option<i64>,
+    pub offset: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -196,6 +198,16 @@ pub struct LibraryItemSummary {
     pub inbox_status: InboxStatus,
     pub tags: Vec<ItemTag>,
     pub created_at: OffsetDateTime,
+}
+
+impl LibraryItemSummary {
+    pub fn metadata_only(mut self) -> Self {
+        if let Some(text) = self.text.as_mut() {
+            text.plain_text = text.preview.clone();
+            text.html = None;
+        }
+        self
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -319,6 +331,9 @@ pub struct MergeTagsRequest {
     pub target_tag_id: Uuid,
 }
 
+#[cfg(test)]
+#[path = "library_tests_metadata.rs"]
+mod metadata_tests;
 #[cfg(test)]
 #[path = "library_tests.rs"]
 pub(crate) mod tests;

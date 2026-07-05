@@ -22,6 +22,7 @@ describe("library update polling", () => {
       tags: [],
       selectedItemId: "selected",
       selectedDetail,
+      paging: paging(2),
     };
 
     const next = applyLibraryUpdates(state, {
@@ -48,6 +49,7 @@ describe("library update polling", () => {
       tags: [],
       selectedItemId: "selected",
       selectedDetail: detail(summary("selected", "succeeded")),
+      paging: paging(2),
     };
 
     const next = applyLibraryUpdates(state, updates({ deleted_item_ids: ["selected"] }));
@@ -110,4 +112,13 @@ function summary(id: string, archiveStatus: LibraryItemSummary["archive_status"]
     tags: [],
     created_at: "2026-06-18T00:00:00Z",
   } satisfies LibraryItemSummary;
+}
+
+function paging(nextOffset: number) {
+  return {
+    hasMore: true,
+    nextOffset,
+    status: "idle" as const,
+    errorMessage: null,
+  };
 }

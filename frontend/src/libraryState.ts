@@ -10,12 +10,21 @@ export type LibraryState =
       tags: TagCorpusEntry[];
       selectedItemId: string | null;
       selectedDetail: LibraryItemDetail | null;
+      paging: LibraryPaging;
     };
+
+export type LibraryPaging = {
+  hasMore: boolean;
+  nextOffset: number;
+  status: "idle" | "loading" | "error";
+  errorMessage: string | null;
+};
 
 export type LibraryViewModel = {
   status: LibraryState["status"];
   items: LibraryItemSummary[];
   tags: TagCorpusEntry[];
+  paging: LibraryPaging;
   isEmpty: boolean;
   selectedItem: LibraryItemSummary | null;
   selectedDetail: LibraryItemDetail | null;
@@ -33,6 +42,7 @@ export function createLibraryViewModel(state: LibraryState): LibraryViewModel {
     status: state.status,
     items: state.items,
     tags: state.tags,
+    paging: state.paging,
     isEmpty: state.items.length === 0,
     selectedItem,
     selectedDetail: state.selectedDetail,
@@ -44,7 +54,11 @@ export function createLibraryViewModel(state: LibraryState): LibraryViewModel {
 
 export function readyLibraryState(
   items: LibraryItemSummary[],
-  tags: TagCorpusEntry[]
+  tags: TagCorpusEntry[],
+  paging: Pick<LibraryPaging, "hasMore" | "nextOffset"> = {
+    hasMore: false,
+    nextOffset: items.length,
+  }
 ): LibraryState {
   return {
     status: "ready",
@@ -52,6 +66,7 @@ export function readyLibraryState(
     tags,
     selectedItemId: items[0]?.id ?? null,
     selectedDetail: null,
+    paging: idlePaging(paging),
   };
 }
 
@@ -104,6 +119,41 @@ export function applyUpdatedItemSummary(
   };
 }
 
+export function appendLibraryPage(
+  state: LibraryState,
+  items: LibraryItemSummary[],
+  paging: Pick<LibraryPaging, "hasMore" | "nextOffset">
+): LibraryState {
+  if (state.status !== "ready") {
+    return state;
+  }
+  return {
+    ...state,
+    items: appendUniqueItems(state.items, items),
+    paging: idlePaging(paging),
+  };
+}
+
+export function setLibraryPageLoading(state: LibraryState): LibraryState {
+  if (state.status !== "ready" || !state.paging.hasMore || state.paging.status === "loading") {
+    return state;
+  }
+  return {
+    ...state,
+    paging: { ...state.paging, status: "loading", errorMessage: null },
+  };
+}
+
+export function setLibraryPageError(state: LibraryState, message: string): LibraryState {
+  if (state.status !== "ready") {
+    return state;
+  }
+  return {
+    ...state,
+    paging: { ...state.paging, status: "error", errorMessage: message },
+  };
+}
+
 export function replaceTagCorpus(state: LibraryState, tags: TagCorpusEntry[]): LibraryState {
   if (state.status !== "ready") {
     return state;
@@ -119,12 +169,27 @@ function inactiveViewModel(state: Exclude<LibraryState, { status: "ready" }>): L
     status: state.status,
     items: [],
     tags: [],
+    paging: idlePaging({ hasMore: false, nextOffset: 0 }),
     isEmpty: true,
     selectedItem: null,
     selectedDetail: null,
     hasPendingArchive: false,
     hasFailedArchive: false,
     errorMessage: state.status === "error" ? state.message : null,
+  };
+}
+
+function appendUniqueItems(currentItems: LibraryItemSummary[], nextItems: LibraryItemSummary[]) {
+  const seen = new Set(currentItems.map((item) => item.id));
+  const uniqueNextItems = nextItems.filter((item) => !seen.has(item.id));
+  return [...currentItems, ...uniqueNextItems];
+}
+
+function idlePaging(paging: Pick<LibraryPaging, "hasMore" | "nextOffset">): LibraryPaging {
+  return {
+    ...paging,
+    status: "idle",
+    errorMessage: null,
   };
 }
 

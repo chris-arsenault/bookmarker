@@ -39,6 +39,19 @@ describe("ApiClient requests", () => {
 
     expect(calls[0].url).toBe("https://api.example.test/items?inbox_status=organized");
   });
+
+  it("api_client_serializes_list_pagination", async () => {
+    const calls: CapturedRequest[] = [];
+    const client = new ApiClient({
+      baseUrl: "https://api.example.test/",
+      getAccessToken: async () => "access-token",
+      fetchImpl: captureFetch(calls, jsonResponse([])),
+    });
+
+    await client.listItems({ limit: 10, offset: 20 });
+
+    expect(calls[0].url).toBe("https://api.example.test/items?limit=10&offset=20");
+  });
 });
 
 describe("ApiClient update polling", () => {

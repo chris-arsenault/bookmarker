@@ -96,7 +96,7 @@ function FeedPanel({
   thumbnailUrls: Record<string, string>;
   onSelectItem: (itemId: string) => void;
 }) {
-  const { copyItem } = useLibraryActions();
+  const { copyItem, loadMoreItems } = useLibraryActions();
   return (
     <div className="feed-scroll">
       <LibraryFeed
@@ -106,6 +106,38 @@ function FeedPanel({
         onCopyItem={copyItem}
         onSelectItem={onSelectItem}
       />
+      <LoadMoreItemsButton
+        errorMessage={viewModel.paging.errorMessage}
+        hasMore={viewModel.paging.hasMore}
+        loading={viewModel.paging.status === "loading"}
+        onLoadMore={loadMoreItems}
+      />
+    </div>
+  );
+}
+
+function LoadMoreItemsButton({
+  errorMessage,
+  hasMore,
+  loading,
+  onLoadMore,
+}: {
+  errorMessage: string | null;
+  hasMore: boolean;
+  loading: boolean;
+  onLoadMore: () => Promise<void>;
+}) {
+  if (!hasMore && !errorMessage) {
+    return null;
+  }
+  return (
+    <div className="feed-pagination">
+      {errorMessage ? <p className="form-error">{errorMessage}</p> : null}
+      {hasMore ? (
+        <button className="secondary-action" disabled={loading} onClick={onLoadMore} type="button">
+          {loading ? "Loading" : "Load 10 more"}
+        </button>
+      ) : null}
     </div>
   );
 }

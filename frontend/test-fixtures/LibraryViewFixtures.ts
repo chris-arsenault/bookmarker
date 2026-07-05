@@ -5,9 +5,16 @@ import type { LibraryItemDetail } from "../src/types";
 type ReadyLibraryState = Extract<LibraryState, { status: "ready" }>;
 
 export const emptyFilters: LibraryFilters = {};
+const noMorePages = {
+  hasMore: false,
+  nextOffset: 0,
+  status: "idle" as const,
+  errorMessage: null,
+};
 
 export const libraryState: ReadyLibraryState = {
   status: "ready",
+  paging: { ...noMorePages, nextOffset: 2 },
   selectedItemId: "item-1",
   selectedDetail: {
     summary: {
@@ -89,6 +96,7 @@ export const libraryState: ReadyLibraryState = {
 
 export const emptyTagState: ReadyLibraryState = {
   status: "ready",
+  paging: { ...noMorePages, nextOffset: 1 },
   selectedItemId: "item-empty",
   selectedDetail: {
     summary: {

@@ -57,6 +57,7 @@ async fn pg_list_items_filters_by_metadata_tag_status_and_notes() {
                 watch_status: Some(WatchStatus::Unwatched),
                 inbox_status: None,
                 q: Some("pipeline".to_string()),
+                ..ListItemsQuery::default()
             },
         )
         .await

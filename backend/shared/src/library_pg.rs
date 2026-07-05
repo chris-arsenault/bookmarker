@@ -25,6 +25,8 @@ mod library_pg_delete;
 mod library_pg_filters;
 #[path = "library_pg_image.rs"]
 mod library_pg_image;
+#[path = "library_pg_list.rs"]
+mod library_pg_list;
 #[path = "library_pg_rows.rs"]
 mod library_pg_rows;
 #[path = "library_pg_sql.rs"]
@@ -125,29 +127,7 @@ impl LibraryService for PgLibraryService {
         user: &UserContext,
         query: &ListItemsQuery,
     ) -> AppResult<Vec<LibraryItemSummary>> {
-        let Some(user_id) = self.user_id(user).await? else {
-            return Ok(Vec::new());
-        };
-        let filters = PgListFilters::from(query);
-        let rows: Vec<ItemRow> =
-            sqlx::query_as(&format!("{ITEM_SELECT}{LIST_ITEMS}{LIST_ITEMS_ORDER}"))
-                .bind(user_id)
-                .bind(filters.platform.as_deref())
-                .bind(filters.tag.as_deref())
-                .bind(query.created_from)
-                .bind(query.created_to)
-                .bind(filters.archive_status)
-                .bind(filters.watch_status)
-                .bind(filters.inbox_status)
-                .bind(filters.q.as_deref())
-                .fetch_all(&self.db)
-                .await
-                .map_err(database_error)?;
-        let mut items = Vec::with_capacity(rows.len());
-        for row in rows {
-            items.push(self.detail_from_row(row).await?.summary);
-        }
-        Ok(items)
+        library_pg_list::list_items(self, user, query).await
     }
 
     async fn list_item_updates(

@@ -137,6 +137,8 @@ export class ApiClient {
 function listItemsQuery(filters: ListItemsFilters) {
   const params = new URLSearchParams();
   setListFilterParams(params, filters);
+  setNumberParam(params, "limit", filters.limit);
+  setNumberParam(params, "offset", filters.offset);
   return queryString(params);
 }
 
@@ -164,6 +166,12 @@ function setListFilterParams(params: URLSearchParams, filters: ListItemsFilters)
 function setParam(params: URLSearchParams, name: string, value: string | undefined) {
   if (value && value.trim().length > 0) {
     params.set(name, value);
+  }
+}
+
+function setNumberParam(params: URLSearchParams, name: string, value: number | undefined) {
+  if (value !== undefined) {
+    params.set(name, value.toString());
   }
 }
 

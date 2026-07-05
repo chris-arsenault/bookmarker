@@ -1,16 +1,20 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { ApiClient } from "./api";
-import { copyCanonicalLink } from "./itemActions";
-import { libraryFiltersToApiFilters, type LibraryFilters } from "./libraryFilters";
+import { copyLibraryItem } from "./itemActions";
+import type { PreviewUrls } from "./itemPreviewUrls";
+import type { LibraryFilters } from "./libraryFilters";
 import {
+  appendLibraryPage,
   applyUpdatedItemSummary,
   readyLibraryState,
   replaceSelectedDetail,
   replaceTagCorpus,
   selectLibraryItem,
+  setLibraryPageError,
+  setLibraryPageLoading,
   type LibraryState,
 } from "./libraryState";
-import { loadLibraryData } from "./loadLibraryData";
+import { loadLibraryData, loadLibraryPage } from "./loadLibraryData";
 import type {
   CaptureLinkRequest,
   CaptureTextRequest,
@@ -26,13 +30,13 @@ export async function loadLibrary(
   apiClient: ApiClient,
   filters: LibraryFilters,
   setLibraryState: Dispatch<SetStateAction<LibraryState>>,
-  setThumbnailUrls: (urls: Record<string, string>) => void,
+  setThumbnailUrls: Dispatch<SetStateAction<PreviewUrls>>,
   setUpdatesCursor: (cursor: string) => void
 ) {
   setLibraryState((state) => (state.status === "ready" ? state : { status: "loading" }));
   try {
     const data = await loadLibraryData(apiClient, filters);
-    setLibraryState(readyLibraryState(data.items, data.tags));
+    setLibraryState(readyLibraryState(data.items, data.tags, data.paging));
     setThumbnailUrls(data.thumbnailUrls);
     setUpdatesCursor(data.updatesCursor);
   } catch (error) {
@@ -48,7 +52,7 @@ export async function captureTextItem(
   request: CaptureTextRequest,
   setFilters: Dispatch<SetStateAction<LibraryFilters>>,
   setLibraryState: Dispatch<SetStateAction<LibraryState>>,
-  setThumbnailUrls: (urls: Record<string, string>) => void,
+  setThumbnailUrls: Dispatch<SetStateAction<PreviewUrls>>,
   setUpdatesCursor: (cursor: string) => void
 ) {
   const outcome = await apiClient.captureText(request);
@@ -69,7 +73,7 @@ export async function captureLinkItem(
   request: CaptureLinkRequest,
   setFilters: Dispatch<SetStateAction<LibraryFilters>>,
   setLibraryState: Dispatch<SetStateAction<LibraryState>>,
-  setThumbnailUrls: (urls: Record<string, string>) => void,
+  setThumbnailUrls: Dispatch<SetStateAction<PreviewUrls>>,
   setUpdatesCursor: (cursor: string) => void
 ) {
   const outcome = await apiClient.captureLink(request);
@@ -90,14 +94,36 @@ export async function deleteLibraryItem(
   filters: LibraryFilters,
   itemId: string,
   setLibraryState: Dispatch<SetStateAction<LibraryState>>,
-  setThumbnailUrls: (urls: Record<string, string>) => void,
+  setThumbnailUrls: Dispatch<SetStateAction<PreviewUrls>>,
   setUpdatesCursor: (cursor: string) => void
 ) {
   await apiClient.deleteItem(itemId);
   const data = await loadLibraryData(apiClient, filters);
-  setLibraryState(readyLibraryState(data.items, data.tags));
+  setLibraryState(readyLibraryState(data.items, data.tags, data.paging));
   setThumbnailUrls(data.thumbnailUrls);
   setUpdatesCursor(data.updatesCursor);
+}
+
+export async function loadMoreLibraryItems(
+  apiClient: ApiClient,
+  filters: LibraryFilters,
+  state: LibraryState,
+  setLibraryState: Dispatch<SetStateAction<LibraryState>>,
+  setThumbnailUrls: Dispatch<SetStateAction<PreviewUrls>>
+) {
+  if (state.status !== "ready" || !state.paging.hasMore || state.paging.status === "loading") {
+    return;
+  }
+  const offset = state.paging.nextOffset;
+  setLibraryState(setLibraryPageLoading);
+  try {
+    const data = await loadLibraryPage(apiClient, filters, offset);
+    setLibraryState((current) => appendLibraryPage(current, data.items, data.paging));
+    setThumbnailUrls((current) => ({ ...current, ...data.thumbnailUrls }));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "more items failed to load";
+    setLibraryState((current) => setLibraryPageError(current, message));
+  }
 }
 
 export async function selectItem(
@@ -152,8 +178,8 @@ export function openSource(url: string) {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
-export function copyLink(item: LibraryItemSummary) {
-  copyCanonicalLink(item).catch(() => {});
+export function copyItem(apiClient: ApiClient, item: LibraryItemSummary) {
+  copyLibraryItem(apiClient, item).catch(() => {});
 }
 
 async function refreshLibraryWithDetail(
@@ -161,11 +187,11 @@ async function refreshLibraryWithDetail(
   filters: LibraryFilters,
   detail: LibraryItemDetail,
   setLibraryState: Dispatch<SetStateAction<LibraryState>>,
-  setThumbnailUrls: (urls: Record<string, string>) => void,
+  setThumbnailUrls: Dispatch<SetStateAction<PreviewUrls>>,
   setUpdatesCursor: (cursor: string) => void
 ) {
   const data = await loadLibraryData(apiClient, filters);
-  setLibraryState(selectedLibraryState(data.items, data.tags, detail));
+  setLibraryState(selectedLibraryState(data.items, data.tags, detail, data.paging));
   setThumbnailUrls(data.thumbnailUrls);
   setUpdatesCursor(data.updatesCursor);
 }
@@ -174,7 +200,7 @@ async function refreshUnfilteredWithDetailIfAvailable(
   apiClient: ApiClient,
   detail: LibraryItemDetail,
   setLibraryState: Dispatch<SetStateAction<LibraryState>>,
-  setThumbnailUrls: (urls: Record<string, string>) => void,
+  setThumbnailUrls: Dispatch<SetStateAction<PreviewUrls>>,
   setUpdatesCursor: (cursor: string) => void
 ) {
   try {
@@ -205,7 +231,8 @@ function capturedItems(items: LibraryItemSummary[], summary: LibraryItemSummary)
 function selectedLibraryState(
   items: LibraryItemSummary[],
   tags: TagCorpusEntry[],
-  detail: LibraryItemDetail
+  detail: LibraryItemDetail,
+  paging = { hasMore: false, nextOffset: items.length }
 ): LibraryState {
   return {
     status: "ready",
@@ -213,6 +240,7 @@ function selectedLibraryState(
     tags,
     selectedItemId: detail.summary.id,
     selectedDetail: detail,
+    paging: { ...paging, status: "idle", errorMessage: null },
   };
 }
 
@@ -229,18 +257,19 @@ async function refreshAfterTagChange(
   tags: TagCorpusEntry[],
   setLibraryState: Dispatch<SetStateAction<LibraryState>>
 ) {
-  const [items, detail] = await Promise.all([
-    apiClient.listItems(libraryFiltersToApiFilters(filters)),
+  const [page, detail] = await Promise.all([
+    loadLibraryPage(apiClient, filters, 0),
     selectedItemId ? apiClient.getItem(selectedItemId).catch(() => null) : Promise.resolve(null),
   ]);
-  setLibraryState((state) => tagRefreshState(state, items, tags, detail));
+  setLibraryState((state) => tagRefreshState(state, page.items, tags, detail, page.paging));
 }
 
 function tagRefreshState(
   state: LibraryState,
   items: LibraryItemSummary[],
   tags: TagCorpusEntry[],
-  detail: LibraryItemDetail | null
+  detail: LibraryItemDetail | null,
+  paging: { hasMore: boolean; nextOffset: number }
 ): LibraryState {
   if (state.status !== "ready") {
     return state;
@@ -249,6 +278,7 @@ function tagRefreshState(
     ...state,
     items,
     tags,
+    paging: { ...paging, status: "idle", errorMessage: null },
     selectedItemId: detail?.summary.id ?? state.selectedItemId ?? items[0]?.id ?? null,
     selectedDetail: detail,
   };

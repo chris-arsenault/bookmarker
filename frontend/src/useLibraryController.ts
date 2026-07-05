@@ -12,9 +12,10 @@ import type { LibraryActions } from "./LibraryActionsContext";
 import {
   captureLinkItem,
   captureTextItem,
-  copyLink,
+  copyItem,
   deleteLibraryItem,
   loadLibrary,
+  loadMoreLibraryItems,
   mergeLibraryTags,
   openSource,
   renameLibraryTag,
@@ -107,7 +108,7 @@ function useControllerActions({
     () => ({
       changeFilters: setFilters,
       closeDetail: () => setState(clearSelectedItem),
-      copyItem: copyLink,
+      copyItem: (item) => copyItem(apiClient, item),
       createLink: (request) =>
         captureLinkItem(
           apiClient,
@@ -145,6 +146,14 @@ function useControllerActions({
           setState
         ),
       openSource,
+      loadMoreItems: () =>
+        loadMoreLibraryItems(
+          apiClient,
+          filtersRef.current,
+          stateRef.current,
+          setState,
+          setThumbnailUrls
+        ),
       renameTag: (tagId, request) =>
         renameLibraryTag(apiClient, filtersRef.current, stateRef.current, tagId, request, setState),
       selectItem: (itemId) => {

@@ -60,6 +60,66 @@ pub(super) const ITEM_SELECT: &str = "
     LEFT JOIN metadata_snapshots ON metadata_snapshots.item_id = items.id
     LEFT JOIN item_notes ON item_notes.item_id = items.id
     WHERE items.user_id = $1";
+pub(super) const ITEM_METADATA_SELECT: &str = "
+    SELECT
+        items.id,
+        items.item_kind,
+        item_urls.original_url,
+        item_urls.canonical_url,
+        CASE
+            WHEN item_texts.plain_text IS NULL THEN NULL
+            WHEN char_length(regexp_replace(item_texts.plain_text, '[[:space:]]+', ' ', 'g')) <= 120
+                THEN regexp_replace(item_texts.plain_text, '[[:space:]]+', ' ', 'g')
+            ELSE left(regexp_replace(item_texts.plain_text, '[[:space:]]+', ' ', 'g'), 117) || '...'
+        END AS plain_text,
+        NULL::text AS html_content,
+        item_texts.content_hash,
+        item_texts.source_app AS text_source_app,
+        item_texts.source_device AS text_source_device,
+        item_texts.capture_method AS text_capture_method,
+        item_images.s3_key AS image_s3_key,
+        item_images.content_type AS image_content_type,
+        item_images.original_filename AS image_original_filename,
+        item_images.byte_size AS image_byte_size,
+        item_images.upload_status AS image_upload_status,
+        item_images.source_app AS image_source_app,
+        item_images.source_device AS image_source_device,
+        item_images.capture_method AS image_capture_method,
+        items.title,
+        metadata_snapshots.title AS fetched_title,
+        metadata_snapshots.thumbnail_s3_key,
+        metadata_snapshots.author,
+        metadata_snapshots.platform,
+        metadata_snapshots.duration_seconds,
+        CASE
+            WHEN items.item_kind = 'text_snippet' THEN 'not_applicable'
+            WHEN items.item_kind = 'image' THEN
+                CASE item_images.upload_status
+                    WHEN 'uploaded' THEN 'succeeded'
+                    WHEN 'failed' THEN 'failed'
+                    ELSE 'pending'
+                END
+            ELSE COALESCE(metadata_snapshots.archive_status, 'pending')
+        END AS archive_status,
+        items.watch_status,
+        items.inbox_status,
+        '' AS notes,
+        items.created_at,
+        GREATEST(
+            items.updated_at,
+            COALESCE(item_urls.updated_at, items.updated_at),
+            COALESCE(item_texts.updated_at, items.updated_at),
+            COALESCE(item_images.updated_at, items.updated_at),
+            COALESCE(metadata_snapshots.updated_at, items.updated_at),
+            COALESCE(item_notes.updated_at, items.updated_at)
+        ) AS update_cursor
+    FROM items
+    LEFT JOIN item_urls ON item_urls.item_id = items.id
+    LEFT JOIN item_texts ON item_texts.item_id = items.id
+    LEFT JOIN item_images ON item_images.item_id = items.id
+    LEFT JOIN metadata_snapshots ON metadata_snapshots.item_id = items.id
+    LEFT JOIN item_notes ON item_notes.item_id = items.id
+    WHERE items.user_id = $1";
 pub(super) const LIST_ITEMS: &str = "
       AND ($2::text IS NULL OR lower(metadata_snapshots.platform) = $2)
       AND (
@@ -98,6 +158,9 @@ pub(super) const LIST_ITEMS: &str = "
       )";
 pub(super) const LIST_ITEMS_ORDER: &str = "
     ORDER BY items.created_at DESC, items.id";
+pub(super) const LIST_ITEMS_PAGE: &str = "
+    LIMIT $10
+    OFFSET $11";
 pub(super) const LIST_ITEM_UPDATES: &str = "
       AND ($2::text IS NULL OR lower(metadata_snapshots.platform) = $2)
       AND (

@@ -19,6 +19,7 @@ describe("library state", () => {
       tags: [tag("Learning")],
       selectedItemId: failed.id,
       selectedDetail: { summary: failed, notes: "source was removed" },
+      paging: paging(2),
     };
 
     const viewModel = createLibraryViewModel(state);
@@ -44,6 +45,7 @@ describe("library state", () => {
       tags: [tag("Learning")],
       selectedItemId: original.id,
       selectedDetail: { summary: original, notes: "" },
+      paging: paging(1),
     };
 
     state = replaceSelectedDetail(state, { summary: updated, notes: "Filed" });
@@ -68,6 +70,7 @@ describe("library state", () => {
       tags: [tag("Learning")],
       selectedItemId: selected.id,
       selectedDetail: { summary: selected, notes: "open" },
+      paging: paging(1),
     });
 
     expect(state.status).toBe("ready");
@@ -119,5 +122,14 @@ function itemTag(displayName: string) {
     id: "tag-1",
     display_name: displayName,
     normalized_name: displayName.toLowerCase(),
+  };
+}
+
+function paging(nextOffset: number) {
+  return {
+    hasMore: false,
+    nextOffset,
+    status: "idle" as const,
+    errorMessage: null,
   };
 }

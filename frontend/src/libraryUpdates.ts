@@ -23,6 +23,7 @@ export function applyLibraryUpdates(state: LibraryState, updates: LibraryUpdates
     ...state,
     items,
     tags: updates.tags,
+    paging: { ...state.paging, nextOffset: items.length },
     selectedItemId: updatedSelectedItemId(state.selectedItemId, items, updates.deleted_item_ids),
     selectedDetail: mergeSelectedDetail(state.selectedDetail, updates),
   };

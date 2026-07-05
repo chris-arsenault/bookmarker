@@ -133,6 +133,15 @@ function registerIpc() {
   ipcMain.handle("desktop:write-clipboard-text", (_event, value: string) => {
     clipboard.writeText(value);
   });
+  ipcMain.handle("desktop:copy-image-url", (_event, url: string) => copyImageUrl(url));
+  ipcMain.handle("desktop:show-image-context-menu", (event, url: string) => {
+    const window = BrowserWindow.fromWebContents(event.sender) ?? undefined;
+    Menu.buildFromTemplate([
+      { label: "Copy image", click: () => copyImageUrl(url).catch(() => {}) },
+    ]).popup({
+      window,
+    });
+  });
   ipcMain.handle("desktop:platform", () => process.platform);
   ipcMain.handle("desktop:credential-path", () => credentialStore.path);
   ipcMain.on("desktop:credential-get", (event, key: string) => {
@@ -150,4 +159,25 @@ function registerIpc() {
     credentialStore.clear();
     event.returnValue = null;
   });
+}
+
+async function copyImageUrl(url: string) {
+  const image = await nativeImageFromUrl(url);
+  clipboard.writeImage(image);
+}
+
+async function nativeImageFromUrl(url: string) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`image request failed with ${response.status}`);
+  }
+  const contentType = response.headers.get("content-type") ?? "";
+  if (contentType && !contentType.startsWith("image/")) {
+    throw new Error(`image request returned ${contentType}`);
+  }
+  const image = nativeImage.createFromBuffer(Buffer.from(await response.arrayBuffer()));
+  if (image.isEmpty()) {
+    throw new Error("image could not be decoded");
+  }
+  return image;
 }

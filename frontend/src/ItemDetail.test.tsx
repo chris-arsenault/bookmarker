@@ -195,6 +195,7 @@ function detailActions(
     createLink: async () => ({ created: true, item: detail }),
     createText: async () => ({ created: true, item: detail }),
     deleteItem: async () => undefined,
+    loadMoreItems: async () => undefined,
     mergeTags: async () => [],
     openSource: () => undefined,
     renameTag: async () => [],

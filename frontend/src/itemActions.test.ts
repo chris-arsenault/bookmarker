@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copyCanonicalLink } from "./itemActions";
+import { copyCanonicalLink, copyLibraryItem } from "./itemActions";
 import type { LibraryItemSummary } from "./types";
 
 describe("item actions", () => {
@@ -25,6 +25,25 @@ describe("item actions", () => {
     await copyCanonicalLink(imageItem(), { writeText: async (value) => writes.push(value) });
 
     expect(writes).toEqual(["phone.jpg"]);
+  });
+
+  it("copyLibraryItem fetches full text before copying snippets", async () => {
+    const writes: string[] = [];
+    const full = textItem();
+    const preview = {
+      ...full,
+      text: { ...full.text!, plain_text: "snippet preview", preview: "snippet preview" },
+    };
+    const apiClient = {
+      getItem: async () => ({
+        summary: full,
+        notes: "",
+      }),
+    };
+
+    await copyLibraryItem(apiClient, preview, { writeText: async (value) => writes.push(value) });
+
+    expect(writes).toEqual(["snippet body"]);
   });
 });
 

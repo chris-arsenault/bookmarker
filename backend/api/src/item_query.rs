@@ -16,6 +16,8 @@ pub(crate) struct ListItemsParams {
     watch_status: Option<String>,
     inbox_status: Option<String>,
     q: Option<String>,
+    limit: Option<i64>,
+    offset: Option<i64>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -43,7 +45,29 @@ impl ListItemsParams {
             watch_status: parse_watch_status(self.watch_status)?,
             inbox_status: parse_inbox_status(self.inbox_status)?,
             q: clean_param(self.q),
+            limit: list_limit(self.limit)?,
+            offset: list_offset(self.offset)?,
         })
+    }
+}
+
+fn list_limit(value: Option<i64>) -> Result<Option<i64>, ApiError> {
+    const MAX_LIMIT: i64 = 100;
+    value
+        .map(|limit| {
+            if limit <= 0 {
+                Err(validation_error("limit must be positive").into())
+            } else {
+                Ok(limit.min(MAX_LIMIT))
+            }
+        })
+        .transpose()
+}
+
+fn list_offset(value: Option<i64>) -> Result<i64, ApiError> {
+    match value.unwrap_or(0) {
+        offset if offset < 0 => Err(validation_error("offset must be non-negative").into()),
+        offset => Ok(offset),
     }
 }
 
@@ -61,6 +85,8 @@ impl ListItemUpdatesParams {
                 watch_status: self.watch_status,
                 inbox_status: self.inbox_status,
                 q: self.q,
+                limit: None,
+                offset: None,
             }
             .into_query()?,
         })

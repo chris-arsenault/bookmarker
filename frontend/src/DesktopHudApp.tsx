@@ -3,7 +3,8 @@ import { ApiClient } from "./api";
 import { createAuthClient, type AuthState } from "./auth";
 import { desktopBridge } from "./desktopBridge";
 import { formatDate } from "./dateDisplay";
-import { itemCopyValue, itemFeedMeta, itemTitle } from "./itemDisplay";
+import { copyLibraryItem, type ClipboardWriter } from "./itemActions";
+import { itemFeedMeta, itemTitle } from "./itemDisplay";
 import type { LibraryItemSummary } from "./types";
 
 const authClient = createAuthClient();
@@ -30,8 +31,8 @@ export function DesktopHudApp() {
       return;
     }
     apiClient
-      .listItems({ inboxStatus: "unsorted" })
-      .then((nextItems) => setItems(nextItems.slice(0, 8)))
+      .listItems({ inboxStatus: "unsorted", limit: 8 })
+      .then(setItems)
       .catch(() => setItems([]));
   }, [apiClient, authState.status]);
 
@@ -50,7 +51,7 @@ export function DesktopHudApp() {
           <button
             className="desktop-hud-item"
             key={item.id}
-            onClick={() => copyHudItem(item)}
+            onClick={() => copyHudItem(apiClient, item)}
             type="button"
           >
             <span>{itemTitle(item)}</span>
@@ -62,12 +63,14 @@ export function DesktopHudApp() {
   );
 }
 
-function copyHudItem(item: LibraryItemSummary) {
-  const value = itemCopyValue(item);
+function copyHudItem(apiClient: ApiClient, item: LibraryItemSummary) {
+  copyLibraryItem(apiClient, item, hudClipboard()).catch(() => {});
+}
+
+function hudClipboard(): ClipboardWriter {
   const bridge = desktopBridge();
   if (bridge) {
-    bridge.writeClipboardText(value).catch(() => {});
-    return;
+    return { writeText: (value) => bridge.writeClipboardText(value) };
   }
-  navigator.clipboard.writeText(value).catch(() => {});
+  return navigator.clipboard;
 }

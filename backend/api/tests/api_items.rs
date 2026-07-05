@@ -91,6 +91,24 @@ async fn items_route_returns_seeded_item_list() {
 }
 
 #[tokio::test]
+async fn items_route_applies_pagination() {
+    let auth = bearer_token("user-sub");
+    let response = request(
+        test_app(two_item_library()),
+        Method::GET,
+        "/items?limit=1&offset=1",
+        Some(&auth),
+        Body::Empty,
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let payload = response_json(response).await;
+    assert_eq!(payload.as_array().unwrap().len(), 1);
+    assert_eq!(payload[0]["id"], "00000000-0000-0000-0000-000000000302");
+}
+
+#[tokio::test]
 async fn item_updates_route_returns_changed_items_as_a_batch() {
     let item_id = item_id();
     let auth = bearer_token("user-sub");

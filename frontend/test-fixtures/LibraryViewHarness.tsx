@@ -83,6 +83,7 @@ function testLibraryActions(
     createLink: createLinkNoop,
     createText: createTextNoop,
     deleteItem: async () => undefined,
+    loadMoreItems: async () => undefined,
     mergeTags: mergeTagsNoop,
     openSource: () => undefined,
     renameTag: renameTagNoop,

@@ -150,6 +150,7 @@ async fn in_memory_list_filters_items_by_status_tag_date_and_text() {
                 watch_status: Some(WatchStatus::Unwatched),
                 inbox_status: None,
                 q: Some("pipeline".to_string()),
+                ..ListItemsQuery::default()
             },
         )
         .await

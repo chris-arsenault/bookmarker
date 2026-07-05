@@ -91,7 +91,7 @@ export type LibraryUpdates = {
   cursor: ApiDateTime;
 };
 
-export type ListItemsFilters = Partial<{
+type ListItemFilterFields = Partial<{
   platform: string;
   tag: string;
   createdFrom: string;
@@ -102,7 +102,13 @@ export type ListItemsFilters = Partial<{
   q: string;
 }>;
 
-export type ListItemUpdatesRequest = ListItemsFilters &
+export type ListItemsFilters = ListItemFilterFields &
+  Partial<{
+    limit: number;
+    offset: number;
+  }>;
+
+export type ListItemUpdatesRequest = ListItemFilterFields &
   Partial<{
     since: string;
     limit: number;

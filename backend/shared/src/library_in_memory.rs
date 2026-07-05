@@ -130,7 +130,14 @@ impl LibraryService for InMemoryLibraryService {
         Ok(items
             .into_iter()
             .filter(|item| item_matches_query(item, query))
-            .map(|item| item.summary)
+            .skip(query.offset as usize)
+            .take(
+                query
+                    .limit
+                    .map(|limit| limit as usize)
+                    .unwrap_or(usize::MAX),
+            )
+            .map(|item| item.summary.metadata_only())
             .collect())
     }
 
@@ -160,7 +167,7 @@ impl LibraryService for InMemoryLibraryService {
             .filter(|item| item.summary.created_at > since)
             .filter(|item| item_matches_query(item, &query.filters))
             .take(query.limit as usize)
-            .map(|item| item.summary)
+            .map(|item| item.summary.metadata_only())
             .collect();
         let cursor = library_in_memory_update::limited_cursor(cursor, query.limit, &items);
         Ok(LibraryUpdates {

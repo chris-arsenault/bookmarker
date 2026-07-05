@@ -21,6 +21,7 @@ const closeNoop = () => undefined;
 
 afterEach(() => {
   vi.restoreAllMocks();
+  window.bookmarkerDesktop = null;
 });
 
 describe("ItemDetail images", () => {
@@ -81,6 +82,29 @@ describe("ItemDetail images", () => {
     expect(container.textContent).toContain("Image upload pending");
     cleanup(root, container);
   });
+
+  it("opens_desktop_image_context_menu_on_right_click", async () => {
+    const menus: string[] = [];
+    window.bookmarkerDesktop = desktopBridgeStub(menus);
+    const detail = imageDetail();
+    const container = mountedContainer();
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(imageDetailView(detail, []));
+      await Promise.resolve();
+    });
+    const image = container.querySelector(".image-detail-preview") as HTMLImageElement;
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+
+    await act(async () => {
+      image.dispatchEvent(event);
+    });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(menus).toEqual(["https://download.example.test/images/image-1/original"]);
+    cleanup(root, container);
+  });
 });
 
 function imageDetailView(detail: LibraryItemDetail, loaded: string[]) {
@@ -113,6 +137,7 @@ function detailActions(detail: LibraryItemDetail): LibraryActions {
     createLink: async () => ({ created: true, item: detail }),
     createText: async () => ({ created: true, item: detail }),
     deleteItem: async () => undefined,
+    loadMoreItems: async () => undefined,
     mergeTags: async () => [],
     openSource: () => undefined,
     renameTag: async () => [],
@@ -176,4 +201,21 @@ function mountedContainer() {
 function cleanup(root: ReturnType<typeof createRoot>, container: HTMLElement) {
   root.unmount();
   container.remove();
+}
+
+function desktopBridgeStub(menus: string[]) {
+  return {
+    readClipboardText: async () => "",
+    writeClipboardText: async () => undefined,
+    copyImageUrl: async () => undefined,
+    showImageContextMenu: async (url: string) => {
+      menus.push(url);
+    },
+    platform: async () => "test",
+    credentialPath: async () => "",
+    credentialGet: () => null,
+    credentialSet: () => undefined,
+    credentialRemove: () => undefined,
+    credentialClear: () => undefined,
+  };
 }

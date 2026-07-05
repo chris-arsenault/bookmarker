@@ -1,6 +1,8 @@
 export type DesktopBridge = {
   readClipboardText: () => Promise<string>;
   writeClipboardText: (value: string) => Promise<void>;
+  copyImageUrl: (url: string) => Promise<void>;
+  showImageContextMenu: (url: string) => Promise<void>;
   platform: () => Promise<string>;
   credentialPath: () => Promise<string>;
   credentialGet: (key: string) => string | null;
