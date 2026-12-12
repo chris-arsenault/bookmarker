@@ -79,11 +79,36 @@ describe("SignInPanel MFA", () => {
   });
 });
 
+describe("SignInPanel sign-in choice", () => {
+  it("offers_ahara_sign_in_instead_of_a_password_form_on_the_web", () => {
+    const html = renderToString(
+      <SignInPanel
+        authClient={fakeAuthClient({ hostedSignInAvailable: () => true })}
+        authState={{ status: "signed-out" }}
+      />
+    );
+
+    expect(html).toContain("Sign in with Ahara");
+    expect(html).not.toContain('name="password"');
+  });
+
+  it("keeps_the_password_form_where_ahara_sign_in_is_unavailable", () => {
+    const html = renderToString(
+      <SignInPanel authClient={fakeAuthClient()} authState={{ status: "signed-out" }} />
+    );
+
+    expect(html).toContain('name="password"');
+    expect(html).not.toContain("Sign in with Ahara");
+  });
+});
+
 function fakeAuthClient(overrides: Partial<AuthClient> = {}): AuthClient {
   return {
     getState: () => ({ status: "signed-out" }),
     subscribe: () => () => undefined,
     init: async () => ({ status: "signed-out" }),
+    hostedSignInAvailable: () => false,
+    signInWithAhara: async () => undefined,
     signIn: async () => undefined,
     confirmMfa: async () => undefined,
     verifyMfaSetup: async () => undefined,

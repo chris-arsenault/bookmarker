@@ -14,10 +14,12 @@ import {
   type StoredAuthSession,
 } from "./authSessionStore";
 import type { AuthAdapter, AuthAdapterResult } from "./auth";
+import { createHostedSignIn, type HostedSignIn } from "./hostedSignIn";
 
 type CognitoAdapterConfig = {
   cognitoUserPoolId: string;
   cognitoClientId: string;
+  cognitoDomain: string;
   productName: string;
 };
 
@@ -35,7 +37,8 @@ export function createCognitoAdapter(config: CognitoAdapterConfig): AuthAdapter 
   return new CognitoAuthAdapter(
     userPool,
     requiredConfig(config.productName, "productName"),
-    createAuthSessionStore()
+    createAuthSessionStore(),
+    createHostedSignIn(config)
   );
 }
 
@@ -45,10 +48,15 @@ class CognitoAuthAdapter implements AuthAdapter {
   constructor(
     private readonly userPool: CognitoUserPool,
     private readonly productName: string,
-    private readonly sessionStore: AuthSessionStore
+    private readonly sessionStore: AuthSessionStore,
+    readonly hosted: HostedSignIn | null
   ) {}
 
-  getSession() {
+  async getSession() {
+    const returned = await this.hosted?.completeIfCallback();
+    if (returned) {
+      this.sessionStore.save(returned);
+    }
     return this.storedSession();
   }
 

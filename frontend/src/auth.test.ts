@@ -10,6 +10,7 @@ import type { DesktopBridge } from "./desktopBridge";
 describe("auth client session flow", () => {
   it("auth_client_reports_signed_out_without_session", async () => {
     const adapter: AuthAdapter = {
+      hosted: null,
       getSession: async () => null,
       refreshSession: async () => null,
       signIn: async () => {
@@ -118,6 +119,7 @@ describe("auth session store", () => {
 
 function fakeAdapter(overrides: Partial<AuthAdapter>): AuthAdapter {
   return {
+    hosted: null,
     getSession: async () => null,
     refreshSession: async () => null,
     signIn: async () => {

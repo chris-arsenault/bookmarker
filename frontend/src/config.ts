@@ -6,6 +6,7 @@ type RuntimeConfig = Partial<{
   productName: string;
   cognitoUserPoolId: string;
   cognitoClientId: string;
+  cognitoDomain: string;
 }>;
 
 declare global {
@@ -27,4 +28,7 @@ export const config = {
     "",
   cognitoClientId:
     readRuntime(runtimeConfig?.cognitoClientId) ?? import.meta.env.VITE_COGNITO_CLIENT_ID ?? "",
+  // Managed login pages' hostname; the web build signs in there.
+  cognitoDomain:
+    readRuntime(runtimeConfig?.cognitoDomain) ?? import.meta.env.VITE_COGNITO_DOMAIN ?? "",
 };

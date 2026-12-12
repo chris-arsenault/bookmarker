@@ -38,7 +38,28 @@ function authContent(
   if (authState.status === "mfa-setup") {
     return <MfaSetupForm authClient={authClient} authState={authState} setMessage={setMessage} />;
   }
+  if (authClient.hostedSignInAvailable()) {
+    return <AharaSignIn authClient={authClient} setMessage={setMessage} />;
+  }
   return <PasswordForm authClient={authClient} setMessage={setMessage} />;
+}
+
+function AharaSignIn({
+  authClient,
+  setMessage,
+}: {
+  authClient: AuthClient;
+  setMessage: (message: string) => void;
+}) {
+  const start = () =>
+    runAuthAction(() => authClient.signInWithAhara(), setMessage, "sign in failed");
+  return (
+    <div className="signin-form">
+      <button type="button" onClick={start}>
+        Sign in with Ahara
+      </button>
+    </div>
+  );
 }
 
 function PasswordForm({

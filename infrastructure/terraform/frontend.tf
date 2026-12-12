@@ -37,5 +37,6 @@ module "frontend" {
     productName       = local.product_name
     cognitoUserPoolId = module.ctx.cognito.user_pool_id
     cognitoClientId   = module.cognito_app.client_id
+    cognitoDomain     = module.ctx.cognito.domain
   }
 }

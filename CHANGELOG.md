@@ -2,6 +2,12 @@
 
 All notable user-visible changes are recorded here.
 
+## Unreleased
+
+### Sign-in
+
+- The web vault signs in on the shared Ahara sign-in pages. The desktop and Android apps keep their password sign-in.
+
 ## v0.1.0 - 2026-06-23
 
 ### Capture

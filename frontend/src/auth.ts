@@ -1,5 +1,6 @@
 import { createCognitoAdapter } from "./cognitoAuthAdapter";
 import { config as runtimeConfig } from "./config";
+import type { HostedSignIn } from "./hostedSignIn";
 
 export type AuthState =
   | { status: "loading" }
@@ -26,6 +27,8 @@ export type SessionLike = {
 };
 
 export type AuthAdapter = {
+  // Managed login on the shared Ahara pool; absent in the desktop build.
+  hosted: HostedSignIn | null;
   getSession: () => Promise<SessionLike | null>;
   refreshSession: () => Promise<SessionLike | null>;
   signIn: (username: string, password: string) => Promise<AuthAdapterResult>;
@@ -44,6 +47,8 @@ export type AuthClient = {
   getState: () => AuthState;
   subscribe: (listener: (state: AuthState) => void) => () => void;
   init: () => Promise<AuthState>;
+  hostedSignInAvailable: () => boolean;
+  signInWithAhara: () => Promise<void>;
   signIn: (username: string, password: string) => Promise<void>;
   confirmMfa: (code: string) => Promise<void>;
   verifyMfaSetup: (code: string) => Promise<void>;
@@ -90,6 +95,17 @@ class BrowserAuthClient implements AuthClient {
     return this.state;
   }
 
+  hostedSignInAvailable() {
+    return Boolean(this.adapter.hosted);
+  }
+
+  async signInWithAhara() {
+    if (!this.adapter.hosted) {
+      throw new Error("Ahara sign-in is not available here");
+    }
+    await this.adapter.hosted.begin();
+  }
+
   async signIn(username: string, password: string) {
     const result = await this.adapter.signIn(username, password);
     this.applyAdapterResult(result);
@@ -114,6 +130,8 @@ class BrowserAuthClient implements AuthClient {
     this.adapter.signOut();
     this.session = null;
     this.setState({ status: "signed-out" });
+    // Ends the Ahara session in this browser too, so the next sign-in asks again.
+    this.adapter.hosted?.endSession();
   }
 
   async getAccessToken(request: AccessTokenRequest = {}) {
