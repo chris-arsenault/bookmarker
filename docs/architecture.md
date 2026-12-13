@@ -22,6 +22,12 @@ The API runs as a Rust Lambda behind the shared Ahara ALB through the
 `alb-api` module. `GET /health` is public. Authenticated API routes use the
 shared ALB JWT validation action and the shared Cognito pool.
 
+The `edge` module puts CloudFront in front of `api.linkdrop.ahara.io`. It swaps
+an Ahara API key for app `linkdrop-app` (created in the account app at
+`account.ahara.io`) for a short-lived JWT, which a separate ALB key rule checks
+against the `ahara-auth` key issuer. Agents and scripts post links with
+`Authorization: Bearer ahara_...` on the same routes as signed-in clients.
+
 The web app is deployed through the Ahara `website` module. Web, desktop, and
 Android clients authenticate through the Linkdrop public Cognito app client
 named `linkdrop-app`. The app client is registered with the platform auth

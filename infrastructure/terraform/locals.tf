@@ -39,6 +39,7 @@ locals {
   })
 
   alb_priorities = {
+    api_key           = 379
     api_health        = 380
     api_authenticated = 381
   }

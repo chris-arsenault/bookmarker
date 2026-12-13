@@ -9,6 +9,17 @@ module "api" {
 
   environment = local.common_env
 
+  # The edge module (edge.tf) owns the hostname's DNS record.
+  dns_record = false
+
+  # Ahara API keys (app linkdrop-app), swapped for JWTs by the edge. The
+  # token's aud is the API base URL registered in the ahara-auth app registry.
+  key_auth = {
+    issuer   = nonsensitive(data.aws_ssm_parameter.key_issuer.value)
+    jwks     = nonsensitive(data.aws_ssm_parameter.key_jwks.value)
+    audience = "https://${local.api_hostname}"
+  }
+
   iam_policy = [jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -37,6 +48,7 @@ module "api" {
         },
         {
           priority      = local.alb_priorities.api_authenticated
+          key_priority  = local.alb_priorities.api_key
           paths         = ["/*"]
           authenticated = true
         }

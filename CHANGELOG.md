@@ -7,6 +7,7 @@ All notable user-visible changes are recorded here.
 ### Sign-in
 
 - The web vault signs in on the shared Ahara sign-in pages. The desktop and Android apps keep their password sign-in.
+- The API accepts Ahara API keys for Linkdrop, so agents and scripts can post links without signing in.
 
 ## v0.1.0 - 2026-06-23
 
