@@ -38,7 +38,7 @@ android {
         buildConfigField(
             "String",
             "COGNITO_CLIENT_ID",
-            "\"${providers.gradleProperty("COGNITO_CLIENT_ID").getOrElse("241cee9djh44kl9rhc34kbk0ec")}\"",
+            "\"${providers.gradleProperty("COGNITO_CLIENT_ID").getOrElse("4m2i6475jp25pfopefcads5je0")}\"",
         )
         buildConfigField(
             "String",

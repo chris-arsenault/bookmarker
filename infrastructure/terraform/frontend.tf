@@ -36,7 +36,7 @@ module "frontend" {
     appBaseUrl        = "https://${local.frontend_hostname}"
     productName       = local.product_name
     cognitoUserPoolId = module.ctx.cognito.user_pool_id
-    cognitoClientId   = module.cognito_app.client_id
+    cognitoClientId   = local.web_client_id
     cognitoDomain     = module.ctx.cognito.domain
   }
 }

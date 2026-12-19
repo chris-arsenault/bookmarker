@@ -19,7 +19,7 @@ output "snapshot_bucket_arn" {
 }
 
 output "cognito_client_id" {
-  value = module.cognito_app.client_id
+  value = local.web_client_id
 }
 
 output "api_function_name" {

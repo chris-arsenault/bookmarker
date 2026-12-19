@@ -28,6 +28,8 @@ struct Claims {
     cognito_groups: Vec<String>,
     token_use: Option<String>,
     client_id: Option<String>,
+    #[serde(default)]
+    ahara_apps: Vec<String>,
 }
 
 #[async_trait]
@@ -212,6 +214,15 @@ fn validate_access_claims(claims: &Claims, client_id: &str) -> AppResult<()> {
             "bearer token was issued for another client".to_string(),
         ));
     }
+    if !claims
+        .ahara_apps
+        .iter()
+        .any(|app| app == crate::APP_CLIENT_KEY)
+    {
+        return Err(AppError::Unauthorized(
+            "bearer token lacks linkdrop-app access".to_string(),
+        ));
+    }
     Ok(())
 }
 
@@ -233,7 +244,10 @@ pub(crate) mod tests {
 
     use crate::error::AppError;
 
-    use super::{decode_unverified_claims, extract_bearer, AlbValidatedJwtVerifier, AuthVerifier};
+    use super::{
+        decode_unverified_claims, extract_bearer, validate_access_claims, AlbValidatedJwtVerifier,
+        AuthVerifier, Claims,
+    };
 
     fn token(payload: serde_json::Value) -> String {
         let header = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(r#"{"alg":"none"}"#);
@@ -306,5 +320,32 @@ pub(crate) mod tests {
         assert_eq!(context.sub, "already-validated-sub");
         assert_eq!(context.email.as_deref(), Some("chris@example.test"));
         assert_eq!(context.username.as_deref(), Some("chris"));
+    }
+
+    #[test]
+    fn validate_access_claims_accepts_shared_client_token_with_app_grant() {
+        let claims: Claims = serde_json::from_value(json!({
+            "sub": "user-sub",
+            "token_use": "access",
+            "client_id": "web-client",
+            "ahara_apps": ["linkdrop-app"]
+        }))
+        .unwrap();
+
+        assert!(validate_access_claims(&claims, "web-client").is_ok());
+    }
+
+    #[test]
+    fn validate_access_claims_rejects_token_without_linkdrop_app_grant() {
+        let claims: Claims = serde_json::from_value(json!({
+            "sub": "user-sub",
+            "token_use": "access",
+            "client_id": "web-client",
+            "ahara_apps": ["pathiel"]
+        }))
+        .unwrap();
+
+        let err = validate_access_claims(&claims, "web-client").unwrap_err();
+        assert!(matches!(err, AppError::Unauthorized(_)));
     }
 }

@@ -7,6 +7,13 @@ module "api" {
   alb     = module.ctx.alb
   cognito = module.ctx.cognito
 
+  # Enforce linkdrop-app access on authenticated Cognito API routes.
+  jwt_claims = [
+    { name = "client_id", values = [local.web_client_id] },
+    { name = "ahara_apps", format = "string-array", values = ["linkdrop-app"] },
+    { name = "token_use", values = ["access"] },
+  ]
+
   environment = local.common_env
 
   # The edge module (edge.tf) owns the hostname's DNS record.

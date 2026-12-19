@@ -50,12 +50,13 @@ class CognitoAuthClient(
 
     fun signIn(username: String, password: String): AuthFlowResult {
         val body = JSONObject()
-            .put("AuthFlow", "USER_PASSWORD_AUTH")
+            .put("AuthFlow", "USER_AUTH")
             .put("ClientId", config.clientId)
             .put(
                 "AuthParameters",
                 JSONObject()
                     .put("USERNAME", username)
+                    .put("PREFERRED_CHALLENGE", "PASSWORD")
                     .put("PASSWORD", password),
             )
         return handleAuthResponse(post("InitiateAuth", body), username)

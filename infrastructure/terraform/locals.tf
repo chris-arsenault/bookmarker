@@ -28,11 +28,13 @@ locals {
     OTEL_TRACES_EXPORTER        = "otlp"
   }
 
+  web_client_id = nonsensitive(data.aws_ssm_parameter.web_client_id.value)
+
   common_env = merge(local.db_env, local.otel_env, {
     API_BASE_URL           = "https://${local.api_hostname}"
     APP_BASE_URL           = "https://${local.frontend_hostname}"
     COGNITO_USER_POOL_ID   = module.ctx.cognito.user_pool_id
-    COGNITO_CLIENT_ID      = module.cognito_app.client_id
+    COGNITO_CLIENT_ID      = local.web_client_id
     COGNITO_DOMAIN         = module.ctx.cognito.domain
     COGNITO_ISSUER         = module.ctx.cognito.issuer
     DEPLOYMENT_ENVIRONMENT = "production"

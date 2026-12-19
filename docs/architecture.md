@@ -29,9 +29,11 @@ against the `ahara-auth` key issuer. Agents and scripts post links with
 `Authorization: Bearer ahara_...` on the same routes as signed-in clients.
 
 The web app is deployed through the Ahara `website` module. Web, desktop, and
-Android clients authenticate through the Linkdrop public Cognito app client
-named `linkdrop-app`. The app client is registered with the platform auth
-trigger through `/ahara/auth-trigger/clients/linkdrop-app`.
+Android clients authenticate through the shared Ahara public PKCE client
+(`ahara-auth-web`, published at `/ahara-auth/web-client-id`). Because that
+client admits any Ahara account, authenticated Cognito API routes enforce
+`client_id`, `token_use = access`, and `ahara_apps` containing `linkdrop-app`
+via ALB `jwt_claims`.
 
 Terraform consumes shared VPC, ALB, Cognito, Route 53, RDS, and state-bucket
 context through `ahara-tf-patterns` modules. The backend uses the shared
@@ -141,17 +143,18 @@ as separate image items.
 
 The share screen allows immediate save with optional explicit tag chips and one
 free-text tag. The app signs in against the shared Ahara Cognito pool through
-the Linkdrop public app client, stores tokens locally, refreshes access tokens
-before API calls, and supports the platform software-token MFA challenge flow.
+the shared `ahara-auth-web` client (`USER_AUTH` with `PASSWORD`), stores tokens
+locally, refreshes access tokens before API calls, and supports the platform
+software-token MFA challenge flow.
 
 ## Operations
 
 The Terraform root creates the website, API Lambda, processing Lambda,
-Linkdrop public Cognito client, auth-trigger SSM mapping, private snapshot
-bucket, runtime config, and CloudWatch `Errors`/`Throttles` alarms for both
-Lambdas. The snapshot bucket is private, blocks public access, uses
-server-side encryption, and keeps versioning enabled because thumbnails and
-uploaded images are project-owned copies.
+API edge distribution, private snapshot bucket, runtime config, and CloudWatch
+`Errors`/`Throttles` alarms for both Lambdas, while reading the shared Cognito
+client ID from `/ahara-auth/web-client-id`. The snapshot bucket is private,
+blocks public access, uses server-side encryption, and keeps versioning enabled
+because thumbnails and uploaded images are project-owned copies.
 
 Operators use the secret broker for deploy and live smoke commands:
 
